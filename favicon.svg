@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1a222c"/>
+      <stop offset="1" stop-color="#0b0f14"/>
+    </linearGradient>
+    <clipPath id="tile"><rect x="48" y="48" width="928" height="928" rx="212"/></clipPath>
+  </defs>
+  <rect x="48" y="48" width="928" height="928" rx="212" fill="url(#bg)"/>
+  <g clip-path="url(#tile)" stroke="#2a3542" stroke-width="6" opacity="0.9">
+    <path d="M48 256H976M48 448H976M48 640H976M48 832H976"/>
+    <path d="M256 48V976M448 48V976M640 48V976M832 48V976"/>
+  </g>
+  <!-- uncertainty ring around the marker -->
+  <circle cx="512" cy="540" r="270" fill="#f59e0b" fill-opacity="0.08" stroke="#f59e0b" stroke-opacity="0.55" stroke-width="10" stroke-dasharray="28 26"/>
+  <!-- squad mates -->
+  <circle cx="262" cy="330" r="38" fill="#34d399"/>
+  <circle cx="262" cy="330" r="62" fill="none" stroke="#34d399" stroke-opacity="0.35" stroke-width="10"/>
+  <circle cx="780" cy="760" r="38" fill="#34d399" fill-opacity="0.65"/>
+  <circle cx="780" cy="760" r="62" fill="none" stroke="#34d399" stroke-opacity="0.25" stroke-width="10"/>
+  <!-- direction arrow (the player's marker) -->
+  <path d="M512 250 L690 760 L512 660 L334 760 Z" fill="#f59e0b" stroke="#fff3d6" stroke-width="22" stroke-linejoin="round"/>
+  <rect x="48" y="48" width="928" height="928" rx="212" fill="none" stroke="#3a4757" stroke-width="8"/>
+</svg>
