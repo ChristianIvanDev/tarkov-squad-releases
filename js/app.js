@@ -1,5 +1,7 @@
 import { RELEASES_PAGE, formatDate, formatSize, loadReleases } from "./releases.js";
 import { initReveal } from "./reveal.js";
+import { initTextGen } from "./textgen.js";
+import { getLang, initI18n, LANGS, onLanguageChange, setLanguage, t } from "./i18n.js";
 import { activeStep, sectionProgress } from "./progress.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -14,52 +16,50 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 
+const tr = (key, params) => t(getLang(), key, params);
+
 function downloadButton(release) {
-  const a = el("a", { class: "btn btn-primary", href: release.url, rel: "noopener" },
-    el("span", {}, `Descargar v${release.version} para Windows`),
+  return el("a", { class: "btn btn-primary", href: release.url, rel: "noopener" },
+    el("span", {}, tr("latest.download", { version: release.version })),
     el("span", { class: "arrow", "aria-hidden": "true" }, "↓"));
-  return a;
 }
 
 function renderLatest(state, releases) {
   const box = $("#latest");
   box.replaceChildren();
   box.setAttribute("aria-busy", "false");
-  const fallback = el("a", { class: "fallback", href: RELEASES_PAGE, rel: "noopener" }, "Ver todas las descargas en GitHub");
+  const fallback = el("a", { class: "fallback", href: RELEASES_PAGE, rel: "noopener" }, tr("latest.allDownloads"));
   const latest = releases[0];
+  const lang = getLang();
 
   if (state === "ready" && latest) {
-    const meta = [formatDate(latest.date), formatSize(latest.sizeBytes)].filter(Boolean).join(" · ");
-    box.append(el("p", { class: "latest-version" }, "Última versión", el("strong", {}, `v${latest.version}`)));
+    const meta = [formatDate(latest.date, lang), formatSize(latest.sizeBytes, lang)].filter(Boolean).join(" · ");
+    box.append(el("p", { class: "latest-version" }, tr("latest.label"), el("strong", {}, `v${latest.version}`)));
     if (meta) box.append(el("p", { class: "latest-meta" }, meta));
     if (latest.url) box.append(downloadButton(latest), el("br"));
-    else box.append(el("p", { class: "muted" }, "Esta versión no tiene instalador adjunto todavía."));
+    else box.append(el("p", { class: "muted" }, tr("latest.noInstaller")));
     box.append(fallback);
     return;
   }
-  const messages = {
-    empty: ["Aún no hay ninguna versión publicada.", "Vuelve pronto: en cuanto se publique la primera aparecerá aquí."],
-    ratelimit: ["GitHub limita las consultas desde tu conexión.", "Espera unos minutos y recarga, o descarga directamente desde GitHub."],
-    error: ["No se pudo consultar la última versión.", "Comprueba tu conexión y recarga, o descarga directamente desde GitHub."],
-  };
-  const [title, hint] = messages[state] ?? messages.error;
-  box.append(el("p", {}, el("strong", {}, title)), el("p", { class: "muted" }, hint), fallback);
+  const kind = ["empty", "ratelimit"].includes(state) ? state : "error";
+  box.append(el("p", {}, el("strong", {}, tr(`latest.${kind}.title`))), el("p", { class: "muted" }, tr(`latest.${kind}.hint`)), fallback);
 }
 
 function renderVersions(state, releases) {
   const box = $("#versions-list");
   box.replaceChildren();
   if (state !== "ready") {
-    const text = { empty: "Todavía no hay versiones publicadas.", ratelimit: "No se puede cargar el historial ahora mismo (límite de GitHub).", error: "No se pudo cargar el historial." }[state] ?? "No se pudo cargar el historial.";
-    box.append(el("p", { class: state === "empty" ? "state" : "state err" }, text, " ", el("a", { href: RELEASES_PAGE, rel: "noopener" }, "Ver en GitHub")));
+    const kind = ["empty", "ratelimit"].includes(state) ? state : "error";
+    box.append(el("p", { class: kind === "empty" ? "state" : "state err" }, tr(`versions.${kind}`), " ", el("a", { href: RELEASES_PAGE, rel: "noopener" }, tr("versions.viewOnGithub"))));
     return;
   }
   releases.forEach((r, i) => {
-    const head = el("div", { class: "version-head" }, el("h3", {}, `v${r.version}${i === 0 ? " (última)" : ""}`), el("span", { class: "version-date" }, formatDate(r.date)));
+    const head = el("div", { class: "version-head" }, el("h3", {}, `v${r.version}${i === 0 ? ` ${tr("versions.latestTag")}` : ""}`), el("span", { class: "version-date" }, formatDate(r.date, getLang())));
     const card = el("article", { class: "version" }, head);
-    card.append(el("p", { class: "version-notes" }, r.notes || "Sin notas."));
-    if (r.url) card.append(el("a", { class: "btn btn-small", href: r.url, rel: "noopener" }, `Descargar v${r.version}`));
-    else card.append(el("a", { class: "btn btn-small", href: r.pageUrl, rel: "noopener" }, "Ver en GitHub"));
+    // Release notes come from GitHub and are shown exactly as written.
+    card.append(el("p", { class: "version-notes" }, r.notes || tr("versions.noNotes")));
+    if (r.url) card.append(el("a", { class: "btn btn-small", href: r.url, rel: "noopener" }, tr("versions.download", { version: r.version })));
+    else card.append(el("a", { class: "btn btn-small", href: r.pageUrl, rel: "noopener" }, tr("versions.viewOnGithub")));
     box.append(card);
   });
 }
@@ -75,12 +75,13 @@ function initTutorialProgress() {
     fill.style.transform = `scaleY(${sectionProgress(wrap.getBoundingClientRect(), vh)})`;
     const idx = activeStep(steps.map((s) => s.getBoundingClientRect().top), vh);
     steps.forEach((s, i) => s.classList.toggle("is-active", i === idx));
-    if (counter) counter.textContent = `Paso ${Math.max(idx + 1, 0)}`;
+    if (counter) counter.textContent = tr("tutorial.counter", { n: Math.max(idx + 1, 0) });
   };
   // Cheap enough (a handful of rects) to run on every scroll; writes only transform and a class.
   addEventListener("scroll", update, { passive: true });
   addEventListener("resize", update);
   update();
+  return update;
 }
 
 function initNavHighlight() {
@@ -100,12 +101,54 @@ function initNavHighlight() {
 }
 
 const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+const storage = (() => { try { return window.localStorage; } catch { return null; } })();
+
+// Translate first, so reveal and text generation see the final text.
+initI18n({ languages: navigator.languages?.length ? navigator.languages : [navigator.language], storage });
 initReveal(document, { reducedMotion: reduced });
+const textgen = initTextGen(document, { reducedMotion: reduced });
 window.__revealReady = true;
-initTutorialProgress();
+const updateProgress = initTutorialProgress();
 initNavHighlight();
 
-loadReleases().then(({ state, releases }) => {
-  renderLatest(state, releases);
-  renderVersions(state, releases);
+let loaded = null;
+const renderReleases = () => {
+  if (!loaded) return;
+  renderLatest(loaded.state, loaded.releases);
+  renderVersions(loaded.state, loaded.releases);
+};
+
+// Keeps whatever the reader is looking at in place when the text (and so the heights) change.
+function captureAnchor() {
+  const topbar = $(".topbar")?.getBoundingClientRect().bottom ?? 0;
+  for (const node of document.querySelectorAll("main h1, main h2, main h3, main [data-reveal], .footer")) {
+    const r = node.getBoundingClientRect();
+    if (r.bottom <= topbar + 4) continue;
+    return () => {
+      const delta = node.getBoundingClientRect().top - r.top;
+      if (delta) window.scrollTo({ top: window.scrollY + delta, behavior: "instant" });
+    };
+  }
+  return () => {};
+}
+
+onLanguageChange(() => {
+  renderReleases();
+  updateProgress?.();
+  textgen.refresh();
+});
+
+for (const btn of document.querySelectorAll("[data-lang]")) {
+  btn.addEventListener("click", () => {
+    const lang = btn.getAttribute("data-lang");
+    if (!LANGS.includes(lang) || lang === getLang()) return;
+    const restore = captureAnchor();
+    setLanguage(lang, { storage });
+    restore();
+  });
+}
+
+loadReleases().then((result) => {
+  loaded = result;
+  renderReleases();
 });

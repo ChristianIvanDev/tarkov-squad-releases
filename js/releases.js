@@ -37,15 +37,22 @@ export function classifyResponse(status, remaining, releases) {
   return releases.length ? "ready" : "empty";
 }
 
-export function formatDate(iso, locale = "es-ES") {
+const DATE_LOCALES = { es: "es-ES", en: "en-US", ru: "ru-RU" };
+
+/** Long date in the page language (`lang` is "es" | "en" | "ru", or a full locale tag). UTC so it never shifts a day. */
+export function formatDate(iso, lang = "es") {
   const t = Date.parse(iso ?? "");
   if (Number.isNaN(t)) return "";
-  return new Date(t).toLocaleDateString(locale, { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
+  const locale = DATE_LOCALES[lang] ?? lang;
+  return new Intl.DateTimeFormat(locale, { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" }).format(new Date(t));
 }
 
-export function formatSize(bytes) {
+/** "5,0 MB" (es), "5.0 MB" (en), "5,0 МБ" (ru). */
+export function formatSize(bytes, lang = "es") {
   if (!bytes || bytes <= 0) return "";
-  return `${(bytes / 1024 / 1024).toFixed(1).replace(".", ",")} MB`;
+  const n = (bytes / 1024 / 1024).toFixed(1);
+  if (lang === "en") return `${n} MB`;
+  return `${n.replace(".", ",")} ${lang === "ru" ? "МБ" : "MB"}`;
 }
 
 /** Loads and classifies; `fetchImpl` is injectable. Never throws. */
